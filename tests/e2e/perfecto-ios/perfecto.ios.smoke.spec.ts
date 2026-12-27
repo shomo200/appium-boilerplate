@@ -4,7 +4,9 @@ describe('Perfecto cloud, iOS connection smoke test,', () => {
 
         expect(driver.sessionId).toBeTruthy();
         console.log(`[PERFECTO] sessionId: ${driver.sessionId}`);
-        console.log(`[PERFECTO] capabilities: ${JSON.stringify(driver.capabilities)}`);
+        console.log(
+            `[PERFECTO] capabilities: ${JSON.stringify(driver.capabilities, (key, value) => (key === 'securityToken' ? '***' : value))}`,
+        );
 
         const pageSource = await driver.getPageSource();
         expect(pageSource.length).toBeGreaterThan(0);

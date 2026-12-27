@@ -1,0 +1,170 @@
+name: Mobile Perfecto QA Matrix (Vitest)
+
+on:
+  workflow_dispatch:
+    inputs:
+      device_tag:
+        description: 'Filter phones in devices.json by tag (leave blank for all enabled)'
+        required: false
+        default: 'smoke'
+      shards:
+        description: 'Number of parallel CI shards'
+        required: false
+        default: '2'
+      max_devices_per_shard:
+        description: 'Max concurrent Perfecto devices per shard'
+        required: false
+        default: '3'
+  schedule:
+    - cron: '0 3 * * *'
+
+concurrency:
+  group: mobile-perfecto-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload-binaries:
+    runs-on: ubuntu-latest
+    outputs:
+      android_locator: ${{ steps.upload.outputs.android_locator }}
+      ios_locator: ${{ steps.upload.outputs.ios_locator }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Upload Android & iOS artifacts to Perfecto
+        id: upload
+        env:
+          PERFECTO_CLOUD_NAME: ${{ secrets.PERFECTO_CLOUD_NAME }}
+          PERFECTO_SECURITY_TOKEN: ${{ secrets.PERFECTO_SECURITY_TOKEN }}
+          CI_BUILD_ID: ${{ github.run_id }}
+        run: |
+          ANDROID_LOCATOR="PUBLIC:apps/android-${{ github.run_id }}.apk"
+          IOS_LOCATOR="PUBLIC:apps/ios-${{ github.run_id }}.ipa"
+
+          PIDS=()
+          if [ -f "./builds/app-release.apk" ]; then
+            npx tsx scripts/upload-perfecto.ts ./builds/app-release.apk "$ANDROID_LOCATOR" &
+            PIDS+=($!)
+          fi
+          if [ -f "./builds/app-release.ipa" ]; then
+            npx tsx scripts/upload-perfecto.ts ./builds/app-release.ipa "$IOS_LOCATOR" &
+            PIDS+=($!)
+          fi
+
+          for pid in "${PIDS[@]}"; do
+            wait "$pid"
+          done
+
+          echo "android_locator=$ANDROID_LOCATOR" >> "$GITHUB_OUTPUT"
+          echo "ios_locator=$IOS_LOCATOR" >> "$GITHUB_OUTPUT"
+
+  vitest-matrix:
+    needs: upload-binaries
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Run Vitest parallel phone matrix (shard ${{ matrix.shard }}/${{ inputs.shards || 2 }})
+        env:
+          PERFECTO_CLOUD_NAME: ${{ secrets.PERFECTO_CLOUD_NAME }}
+          PERFECTO_SECURITY_TOKEN: ${{ secrets.PERFECTO_SECURITY_TOKEN }}
+          CLOUD_ANDROID_APP_ID: ${{ needs.upload-binaries.outputs.android_locator }}
+          CLOUD_IOS_APP_ID: ${{ needs.upload-binaries.outputs.ios_locator }}
+          CLOUD_MAX_DEVICES: ${{ inputs.max_devices_per_shard || 3 }}
+          DEVICE_TAG: ${{ inputs.device_tag || 'smoke' }}
+          TEST_USERS_JSON: ${{ secrets.TEST_USERS_JSON }}
+          JOB_NAME: ${{ github.workflow }}
+          JOB_NUMBER: ${{ github.run_number }}
+          PROJECT_NAME: 'Mobile Black-Box QA'
+          CI: 'true'
+        run: |
+          npx vitest run --shard=${{ matrix.shard }}/${{ inputs.shards || 2 }}
+
+      - name: Upload shard reports (JSON + Allure raw results)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-reports-shard-${{ matrix.shard }}
+          retention-days: 14
+          path: |
+            reports/test-results.json
+            reports/allure-results/**
+
+  merge-reports:
+    needs: vitest-matrix
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Download all shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-reports-shard-*
+          path: ./merged-shards
+          merge-multiple: true
+
+      - name: Fetch previous Allure history
+        continue-on-error: true
+        run: |
+          git fetch origin gh-pages:gh-pages
+          mkdir -p ./reports/allure-results/history
+          git archive gh-pages history | tar -x -C ./reports/allure-results/
+
+      - name: Generate combined Allure HTML report
+        run: |
+          mkdir -p ./reports/allure-results
+          find ./merged-shards -path '*/allure-results/*' -type f -exec cp {} ./reports/allure-results/ \;
+          npx allure generate ./reports/allure-results --clean -o ./reports/allure-report
+
+      - name: Publish merged Allure & JSON reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-qa-final-reports-${{ github.run_id }}
+          retention-days: 30
+          path: |
+            reports/allure-report/**
+            merged-shards/**/test-results.json
+
+      - name: Deploy Allure HTML report to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./reports/allure-report
+          publish_branch: gh-pages
+          keep_files: false
+          commit_message: 'chore(qa): deploy Allure report for run #${{ github.run_number }}'
+
+      - name: Post Allure Report URL to GitHub Actions Job Summary
+        run: |
+          echo "### 📊 Mobile QA Matrix Report" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Allure Dashboard:** https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Run ID:** \`${{ github.run_id }}\`" >> "$GITHUB_STEP_SUMMARY"

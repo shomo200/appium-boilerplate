@@ -1,10 +1,22 @@
 {
     "compilerOptions": {
-        "sourceMap": false,
-        "target": "es2020",
-        "module": "NodeNext",
-        "moduleResolution": "Node16",
+        "sourceMap": true,
+        "target": "esnext",
+        "module": "esnext",
+        "moduleResolution": "bundler",
+        "lib": ["esnext", "dom"],
         "removeComments": true,
+        "skipLibCheck": true,
+        "skipDefaultLibCheck": true,
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true,
+        "importHelpers": true,
+        "resolveJsonModule": true,
+        "forceConsistentCasingInFileNames": true,
+        "strict": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noImplicitReturns": true,
         "noImplicitAny": true,
         "strictPropertyInitialization": true,
         "strictNullChecks": true,
@@ -13,12 +25,15 @@
             "@wdio/types",
             "@wdio/globals/types",
             "@wdio/mocha-framework",
-            "expect-webdriverio",
-            "@wdio/sauce-service",
+            "@wdio/cucumber-framework",
+            "@wdio/vitest-framework",
+            "expect-webdriverio"
         ]
     },
     "include": [
         "./config/**/*.ts",
-        "./tests/**/*.ts"
+        "./tests/**/*.ts",
+        "./tests-cucumber/**/*.ts",
+        "./tests-vitest/**/*.ts"
     ]
 }

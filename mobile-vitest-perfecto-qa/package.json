@@ -1,0 +1,22 @@
+{
+  "name": "mobile-vitest-perfecto-qa",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "upload:android": "npx tsx scripts/upload-perfecto.ts ./builds/app-release.apk PUBLIC:apps/app-release.apk",
+    "upload:ios": "npx tsx scripts/upload-perfecto.ts ./builds/app-release.ipa PUBLIC:apps/app-release.ipa",
+    "test:cloud": "rm -rf reports && vitest run",
+    "report:allure": "npx allure generate ./reports/allure-results --clean -o ./reports/allure-report && npx allure open ./reports/allure-report"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "allure": "^3.0.0",
+    "allure-js-commons": "^3.1.0",
+    "allure-vitest": "^3.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.0.0",
+    "webdriverio": "^9.4.0"
+  }
+}

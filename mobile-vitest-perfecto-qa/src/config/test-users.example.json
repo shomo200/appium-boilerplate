@@ -1,0 +1,18 @@
+{
+  "default": {
+    "email": "qa-default@example.com",
+    "password": "DefaultPassword123!"
+  },
+  "android-pixel-8": {
+    "email": "qa+pixel8@example.com",
+    "password": "Pixel8Password123!"
+  },
+  "android-galaxy-s24": {
+    "email": "qa+s24@example.com",
+    "password": "S24Password123!"
+  },
+  "ios-iphone-15": {
+    "email": "qa+iphone15@example.com",
+    "password": "Iphone15Password123!"
+  }
+}

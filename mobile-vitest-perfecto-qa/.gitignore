@@ -1,0 +1,8 @@
+node_modules/
+reports/
+merged-shards/
+builds/*.apk
+builds/*.aab
+builds/*.ipa
+src/config/test-users.json
+.env

@@ -1,0 +1,42 @@
+{
+  "android-pixel-8": {
+    "enabled": true,
+    "tags": ["smoke", "android"],
+    "platformName": "Android",
+    "automationName": "UiAutomator2",
+    "manufacturer": "Google",
+    "model": "Pixel 8.*",
+    "osVersion": "14.*",
+    "appEnvVar": "CLOUD_ANDROID_APP_ID"
+  },
+  "android-galaxy-s24": {
+    "enabled": true,
+    "tags": ["regression", "android"],
+    "platformName": "Android",
+    "automationName": "UiAutomator2",
+    "manufacturer": "Samsung",
+    "model": "Galaxy S24.*",
+    "osVersion": "14.*",
+    "appEnvVar": "CLOUD_ANDROID_APP_ID"
+  },
+  "ios-iphone-15": {
+    "enabled": true,
+    "tags": ["smoke", "ios"],
+    "platformName": "iOS",
+    "automationName": "XCUITest",
+    "manufacturer": "Apple",
+    "model": "iPhone-15.*",
+    "osVersion": "17.*",
+    "appEnvVar": "CLOUD_IOS_APP_ID"
+  },
+  "ios-iphone-14": {
+    "enabled": false,
+    "tags": ["regression", "ios"],
+    "platformName": "iOS",
+    "automationName": "XCUITest",
+    "manufacturer": "Apple",
+    "model": "iPhone-14.*",
+    "osVersion": "16.*",
+    "appEnvVar": "CLOUD_IOS_APP_ID"
+  }
+}
