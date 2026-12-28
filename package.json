@@ -42,7 +42,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "^2.6.11",
-        "@types/node": "^24.0.0",
+        "@types/node": "^26.6.12",
         "@wdio/allure-reporter": "^10.2.0",
         "@wdio/cli": "^10.2.0",
         "@wdio/cucumber-framework": "^10.2.0",
