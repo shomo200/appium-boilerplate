@@ -20,3 +20,8 @@ npm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# Test reports, builds and real test users
+reports/
+builds/
+config/test-users.json

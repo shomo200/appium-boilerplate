@@ -3,8 +3,6 @@ import { config as baseConfig } from './wdio.shared.perfecto.conf.js';
 export const config: WebdriverIO.Config = {
     ...baseConfig,
 
-    specs: ['../../tests/e2e/perfecto/**/*.spec.ts'],
-
     capabilities: [
         {
             platformName: 'Android',

@@ -1,8 +1,8 @@
-import { config as mochaConfig } from '../perfecto/wdio.ios.perfecto.conf.js';
+import { config as perfectoConfig } from '../perfecto/wdio.ios.perfecto.conf.js';
 
-// Connection, capabilities and credentials come from the Mocha config. Only the framework and specs differ.
+// Connection, capabilities and credentials come from the Perfecto config. Only the framework and specs differ.
 export const config: WebdriverIO.Config = {
-    ...mochaConfig,
+    ...perfectoConfig,
 
     framework: 'vitest',
     specs: ['../../tests-vitest/ios/**/*.spec.ts'],

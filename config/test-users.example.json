@@ -1,0 +1,5 @@
+{
+    "default": { "id": "000000001", "password": "change-me", "code": "0000" },
+    "android-real-pixel": { "id": "000000002", "password": "change-me", "code": "0000" },
+    "android-virtual-pixel10": { "id": "000000003", "password": "change-me", "code": "0000" }
+}

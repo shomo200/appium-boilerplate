@@ -24,7 +24,6 @@
             "node",
             "@wdio/types",
             "@wdio/globals/types",
-            "@wdio/mocha-framework",
             "@wdio/cucumber-framework",
             "@wdio/vitest-framework",
             "expect-webdriverio"
@@ -32,8 +31,8 @@
     },
     "include": [
         "./config/**/*.ts",
-        "./tests/**/*.ts",
         "./tests-cucumber/**/*.ts",
-        "./tests-vitest/**/*.ts"
+        "./tests-vitest/**/*.ts",
+        "./scripts/**/*.ts"
     ]
 }

@@ -1,108 +1,123 @@
-# השוואה: `mobile-vitest-perfecto-qa` מול הפרויקט הקיים
+# השוואה: `mobile-vitest-perfecto-qa` מול הפרויקט הקיים (מצב נכון ל-2026-12-27)
 
-מבוסס על קריאת כל 19 הקבצים בתיקייה (כ-570 שורות קוד). **לא הרצתי** את התיקייה החדשה: אין בה `node_modules` ולא `package-lock.json`, והלוקייטורים בה הם placeholders. מה שמסומן "לא אומת" הוא הנחה מקריאת קוד בלבד.
+התיקייה `mobile-vitest-perfecto-qa` נקראה במלואה (19 קבצים, כ-570 שורות) ולא הורצה: אין בה `node_modules` ולא `package-lock.json`, והלוקייטורים בה הם placeholders. כל מה שנכתב עליה הוא מקריאת קוד, אלא אם מסומן אחרת.
+הפרויקט הקיים הורץ בפועל על המכשיר הפיזי.
 
-## 1. מה זו התיקייה החדשה
+## 1. תקציר
 
-Framework מוכן ל-Matrix של מכשירים ב-Perfecto, עם Vitest רגיל (בלי ה-WDIO runner) ו-`remote()` של WebdriverIO 9 שנקרא מתוך fixture של Vitest. היא כוללת מטריצת מכשירים, דיווח ל-Perfecto Smart Reporting, Allure, סקריפט העלאת APK/IPA ו-workflow ל-CI.
+- שישה מתוך שבעת היתרונות המרכזיים של התיקייה החדשה **יושמו בפרויקט הקיים** והורצו על מכשיר פיזי.
+- נשארו **יתרונות שטרם יושמו**, בעיקר סביב CI, העלאת גרסאות לפי build, sharding ותמיכת iOS (סעיף 3).
+- התיקייה החדשה עצמה לא שונתה ועדיין אינה בשימוש.
 
-התיקייה היא פרויקט נפרד (`package.json` משלה), והפרויקט הקיים לא מתייחס אליה בשום מקום (לא ב-`package.json`, `tsconfig.json` או `biome.json`). ה-`lint` של הפרויקט הקיים לא בודק אותה.
+## 2. סטטוס כל יתרון של התיקייה החדשה
 
-## 2. האם יש יתרון בתיקייה החדשה? כן, בעיקר ברמת ארכיטקטורה
+| # | יתרון | סטטוס | איפה בפרויקט הקיים | הערות |
+|---|---|---|---|---|
+| 1 | מטריצת מכשירים (`devices.json`, תגיות, `enabled`) | **יושם** | `config/devices/devices.json`, `devices.ts` | `DEVICE_TAG` ו-`TARGET_DEVICES` עובדים. נבדק רק עם מכשיר אחד. |
+| 2 | הרצה מקבילית על כמה מכשירים | **יושם, לא נבדק מקבילית** | `config/vitest/wdio.matrix.vitest.conf.ts` | capability אחד למכשיר. `wdio:maxInstances: 1` לכל מכשיר. לא הורצו שני מכשירים בו-זמנית. |
+| 3 | Sharding ו-retry ב-CI | **חלקי** | `vitestOpts.retry` | `retry: 1` רק כש-`CI` מוגדר. sharding לא יושם ולא נבדק עם ה-runner של WebdriverIO. |
+| 4 | Perfecto Smart Reporting | **יושם, בתיקון** | `tests-vitest/support/perfecto.reporter.ts` | נשלחו `mobile:test:start`, `mobile:step:start` ו-`mobile:test:end` בלי שגיאות. בכשל נשלח `success:false` עם הסיבה. לא נבדק איך זה נראה ב-UI של Perfecto. |
+| 5 | Allure (steps, צילום, היסטוריה) | **יושם, בשינוי** | `@wdio/allure-reporter`, `allurerc.mjs` | steps, קישור ל-Perfecto וצילום מסך בשלב שנכשל. ההיסטוריה נשמרת בקובץ מקומי בלבד. |
+| 6 | העלאת APK/IPA | **יושם, לא נבדק** | `scripts/upload-perfecto.ts` | הכתובת והכותרת אומתו בקריאה (GET) שחזרה 200. פורמט ה-POST לא נבדק. |
+| 7 | Page Object עם fallback selectors | **יושם, בפשטות** | `tests-vitest/support/base.page.ts`, `pages/login.page.ts` | רשימת fallbacks ללוקייטור. ה-fallback משמש בפועל לשני ה-IDs עם הכתיב `forget`/`forgot`. |
+| 8 | Steps כשכבה נפרדת | **יושם** | `tests-vitest/android/app/steps/auth.steps.ts`, `support/step.ts` | כל שלב מדווח ל-Allure ול-Perfecto. |
+| 9 | משתמש בדיקה לכל מכשיר | **יושם** | `config/test-users.ts` | `TEST_USERS_JSON` או `config/test-users.json`. בלי מיפוי: משתמש placeholder לא תקין, עם אזהרה (בתיקייה החדשה נבחרו פרטי התחברות שנראים אמיתיים בשקט). |
+| 10 | Session לכל טסט | **יושם, כברירת מחדל** | `tests-vitest/support/setup.ts` | `reloadSession()` לפני כל טסט חוץ מהראשון. `SESSION_PER_TEST=false` מכבה. עלות: כ-5 דקות ל-3 טסטים. |
+| 11 | השהיית jitter בפתיחת session | **לא יושם** | | ראה סעיף 3. |
+| 12 | `ELEMENT` הישן עם WebdriverIO 9 | **נפתר אחרת** | `wdio.shared.perfecto.conf.ts` | בגרסה 9.33.1 הקוד מקבל את המפתח הישן (אומת בקוד). אצלנו נשארנו ב-WebdriverIO 10 עם `transformResponse`, ואומת בריצה. |
 
-| # | יתרון | איפה | הערה |
+## 3. יתרונות שעדיין לא יושמו, והמלצה
+
+| יתרון | מה זה נותן | המלצה | נימוק |
 |---|---|---|---|
-| 1 | **מטריצת מכשירים מוגדרת בקובץ** | `src/config/devices.json`, `devices.ts` | כל מכשיר: platform, יצרן, דגם (regex), גרסה, תגיות, `enabled`. סינון לפי `TARGET_DEVICES` או `DEVICE_TAG`. אצלנו מכשיר = קובץ config נפרד. |
-| 2 | **הרצה מקבילית על כמה מכשירים** | `vitest.config.ts` | `projects` אחד לכל מכשיר, `maxWorkers` לפי `CLOUD_MAX_DEVICES`, `fileParallelism`. |
-| 3 | **Sharding ו-retry ב-CI** | `vitest.config.ts`, ה-workflow | `retry: 1` ב-CI, `--shard=N/M`. |
-| 4 | **דיווח ל-Perfecto Smart Reporting** | `core/perfecto.reporter.ts` | `testStart`/`stepStart`/`stepEnd`/`testEnd`, תגיות, `customFields`, קישור ל-report. אצלנו אין. |
-| 5 | **דוחות Allure** | `core/step.ts`, `vitest.config.ts` | steps, צילום מסך בכשל, פרמטרים של מכשיר, היסטוריה ב-CI. |
-| 6 | **העלאת APK/IPA ל-Repository מהקוד** | `scripts/upload-perfecto.ts` | העלאה דרך API עם `artifactLocator`, `override` ותגיות. אצלנו ה-APK הועלה ידנית. |
-| 7 | **Page Object עם fallback selectors** | `core/base.page.ts`, `selector.types.ts` | כמה סלקטורים לאלמנט לפי פלטפורמה, `withRetry`, `isVisible`. |
-| 8 | **Steps כשכבה נפרדת** | `steps/auth.steps.ts` | הטסט קורא ל-`authSteps.loginWithCredentials`, בלי לוקייטורים בטסט. |
-| 9 | **משתמש בדיקה לכל מכשיר** | `config/test-data.ts` | מיפוי `deviceKey` למשתמש, עם `TEST_USERS_JSON` ל-CI. מועיל כשמריצים במקביל, כדי שמכשירים לא יתנגשו על אותו חשבון. |
-| 10 | **Jitter בפתיחת session** | `mobile.fixture.ts` | השהיה אקראית עד 1.5 שניות, מפחיתה עומס בפתיחה מקבילית. |
-| 11 | **WebdriverIO 9 קורא את `ELEMENT` הישן** | `package.json` | **אימתתי בקוד:** ב-`webdriverio@9.33.1` הפונקציה `getElementFromResponse` מחזירה `res.ELEMENT` אם קיים. אצלנו, ב-WebdriverIO 10.2.0, היא קוראת רק את מפתח ה-W3C, ולכן נזקקנו ל-`transformResponse`. סימן שהתיקייה החדשה כנראה לא נתקלת בבעיה הזו. לא אומת בריצה. |
+| **Workflow ל-CI** (העלאה, הרצה, איחוד דוחות) | הרצה אוטומטית בכל גרסה חדשה | **כן, בהמשך ובגרסה פשוטה** | ה-workflow המקורי לא ניתן להעתקה כמו שהוא (ראה סעיף 6). כדאי רק אחרי שיש משתמש אמיתי ב-secret `TEST_USERS_JSON` ומדיניות נעילת חשבון ידועה. בלי פרסום ל-GitHub Pages. |
+| **העלאה ל-locator ייחודי לכל build** (`PUBLIC:apps/...-<run_id>.apk`) | לא דורסים את `PUBLIC:app.apk`, אפשר להצמיד הרצה לגרסה, אפשר להשוות גרסאות | **כן, בעדיפות גבוהה** | הסקריפט שלנו כברירת מחדל דורס `PUBLIC:app.apk` (`override: true`). כדאי להעלות ל-locator עם מזהה build ולהעביר אותו דרך `PERFECTO_APP`. לפני כן לוודא את ה-POST על locator זמני. |
+| **Sharding** (`--shard=N/M`) | חלוקת קובצי spec בין jobs | **לא עכשיו** | יש spec אחד. לא נבדק שה-runner של WebdriverIO תומך בדגל. כדאי לחזור לזה כשיהיו הרבה specs. |
+| **סלקטורים לפי פלטפורמה** (`android`/`ios`/`common`) | אותו Page Object לשתי פלטפורמות | **כשנגיע ל-iOS** | כרגע יש רק אפליקציית Android. |
+| **iOS במטריצה** | הרצה על iPhone | **כשיש IPA** | אין IPA של Discount, ולכן אין מה להריץ. |
+| **Jitter בפתיחת session** (עד 1.5 שניות) | פחות עומס בפתיחה מקבילית | **לא** | לא נתקלנו בבעיה. נוסיף רק אם יופיעו שגיאות `device in use` בהרצה מקבילית. |
+| **`withRetry` על `tap`/`type`** | ניסיון חוזר פנימי | **לא** | ל-Vitest יש `retry` ברמת הטסט. retry פנימי יסתיר כשלים אמיתיים. |
+| **פרסום Allure ל-GitHub Pages** | דוח זמין בדפדפן | **לא** | הדוח כולל צילומי מסך של אפליקציה בנקאית. אם בכל זאת, רק ב-repo פרטי עם גישה מוגבלת. |
+| **דוח JSON** (`reports/test-results.json`) | קובץ תוצאות למכונה | **לא עכשיו** | אין צורך. Allure מכסה, ואפשר להוסיף ב-`vitestOpts.reporters` אם יידרש. |
+| **היסטוריית Allure משותפת בין מכונות** | מגמות לאורך זמן | **בהמשך, עם ה-CI** | כרגע ההיסטוריה ב-`reports/allure-history.jsonl` מקומית ומתעדכנת רק על המחשב שמריץ. |
 
-## 3. מה שונה בקונפיגורציה
-
-| נושא | התיקייה החדשה | הפרויקט הקיים |
-|---|---|---|
-| WebdriverIO | `webdriverio ^9.4.0`, שימוש ישיר ב-`remote()` | `@wdio/cli` 10.2 עם ה-runner |
-| Vitest | Vitest רגיל עם `vitest run` | `@wdio/vitest-framework` (`framework: 'vitest'`) |
-| Globals | `driver` מגיע מ-fixture | `driver`, `$`, `$$`, `expect` גלובליים של WDIO |
-| TypeScript | `^5.7.2`, `module: NodeNext` | `^7.0.2`, `moduleResolution: bundler` |
-| Node | 22 | 24 (`engines >=24.22.1`) |
-| Lint/Format | אין | Biome + `tsc`, `npm run lint` |
-| בחירת מכשיר | `devices.json` + env (`TARGET_DEVICES`, `DEVICE_TAG`) | קובץ config נפרד לכל יעד (אמיתי/וירטואלי/iOS) |
-| מכשיר | `manufacturer` / `model` (regex) / `platformVersion` בתוך `perfecto:options` | אמיתי: `appium:udid`. וירטואלי: `perfecto:useVirtualDevice`, `perfecto:manufacturer`, `perfecto:model`, `perfecto:platformVersion` כ-capabilities ברמה העליונה |
-| אפליקציה | `appium:app` מ-env (`CLOUD_ANDROID_APP_ID`) | `appium:app` עם `PUBLIC:app.apk` (דריסה ב-`PERFECTO_APP`) |
-| משתני סביבה | `PERFECTO_CLOUD_NAME`, `PERFECTO_SECURITY_TOKEN` | `PERFECTO_CLOUD`, `PERFECTO_TOKEN` (+ `PERFECTO_DEVICE_ID`, `PERFECTO_IOS_DEVICE_ID`, `PERFECTO_APP*`) |
-| `.env` | אין טעינה. נדרש `export` ידני | נטען אוטומטית ב-`wdio.shared.perfecto.conf.ts` |
-| בדיקת טוקן | אין | זורק שגיאה אם `PERFECTO_TOKEN` חסר |
-| Timeouts | `testTimeout 180s`, `hookTimeout 120s`, `connectionRetryCount 2`, `openDeviceTimeout 10` | `waitforTimeout 45s`, `connectionRetryTimeout 120s`, `connectionRetryCount 3`, `newCommandTimeout 240` |
-| דוחות | default + JSON + Allure | spec reporter (ב-Vitest הפלט מגיע מ-Vitest עצמו) |
-| `.gitignore` | `reports/`, `builds/*`, `test-users.json`, `.env` | `.env` ו-`.env.*` |
-
-## 4. מה שונה בתבנית ההרצה והחיבור
+## 4. הבדלי קונפיגורציה (מצב נוכחי)
 
 | נושא | התיקייה החדשה | הפרויקט הקיים |
 |---|---|---|
-| פתיחת session | **session לכל טסט** (fixture `driver` בנפרד לכל `test`) | session לכל קובץ spec, והטסטים חולקים אותו |
-| סיום session | `testEnd` ואז `deleteSession` ב-teardown | ה-runner מנהל |
-| הרצה | `npm run test:cloud` (`vitest run`) | `npm test` / `npm run android.app.vitest` (`wdio run ...`) |
-| מבנה טסט | `appTest(...)` עם fixtures: `authSteps`, `testUser`, `driver` | `describe`/`test` מ-`vitest` עם page helpers |
-| מבנה קוד | `core/` + `pages/` + `steps/` + `fixtures/` | `login.page.ts` בלבד |
-| פעולה על אלמנט | `el.click()`, `setValue`, `waitForDisplayed` (תלוי ב-WDIO 9) | אותו דבר, אחרי `transformResponse` |
-| העלאת אפליקציה | סקריפט `upload-perfecto.ts` ו-workflow | ידנית ב-UI של Perfecto |
-| CI | workflow בתיקייה | אין workflow לטסטים (מחקנו את הישנים) |
+| WebdriverIO | `^9.4.0`, `remote()` ישיר | `@wdio/cli` 10.2 עם runner |
+| Vitest | `vitest run` רגיל | `@wdio/vitest-framework` |
+| Globals | `driver` מ-fixture | `driver`, `$`, `$$`, `expect` גלובליים |
+| Node / TypeScript | 22 / `^5.7.2` | 24 / `^7.0.2` |
+| Lint | אין | Biome + `tsc` |
+| בחירת מכשיר | `devices.json` + env | **גם כן**: `config/devices/devices.json` + `TARGET_DEVICES`/`DEVICE_TAG` |
+| מכשיר | יצרן, דגם (regex), גרסה בתוך `perfecto:options` | `appium:udid` לפיזי. `perfecto:useVirtualDevice`, `perfecto:manufacturer`, `perfecto:model`, `perfecto:platformVersion` ברמה העליונה לוירטואלי |
+| אפליקציה | `appium:app` מ-`CLOUD_ANDROID_APP_ID` | `appium:app` מ-`PERFECTO_APP` (ברירת מחדל `PUBLIC:app.apk`) |
+| משתני סביבה | `PERFECTO_CLOUD_NAME`, `PERFECTO_SECURITY_TOKEN` | `PERFECTO_CLOUD`, `PERFECTO_TOKEN` (+ `PERFECTO_DEVICE_ID`, `PERFECTO_APP`, `SESSION_PER_TEST`, `TARGET_DEVICES`, `DEVICE_TAG`, `CLOUD_MAX_DEVICES`) |
+| `.env` | אין טעינה | נטען אוטומטית, ושגיאה אם הטוקן חסר |
+| דוחות | default + JSON + `allure-vitest` | Vitest + `@wdio/allure-reporter` |
+| `.gitignore` | `reports/`, `builds/*`, `test-users.json`, `.env` | **גם כן** (`reports/`, `builds/`, `config/test-users.json`, `.env`) |
 
-## 5. בעיות וסיכונים בתיקייה החדשה (מקריאת קוד)
+## 5. הבדלי תבנית הרצה וחיבור (מצב נוכחי)
 
-1. **Workflow במקום שגוי.** `.github/workflows/` בתוך תיקיית משנה. GitHub מריץ workflows רק מהשורש של ה-repo.
-2. **`npm ci` ב-CI ייכשל.** אין `package-lock.json`.
-3. **כל הלוקייטורים והנתונים הם placeholders.** `com.example.app`, `~email-input`, `qa@example.com`, `Password123!`. זה לא Discount. ובמסך הלוגאין שלנו יש שלושה שדות (תעודת זהות, סיסמה, קוד מזהה) ולא email/password.
-4. **ברירת מחדל של משתמש בדיקה.** אם אין מיפוי, המערכת משתמשת ב-`qa@example.com` / `Password123!` בלי שגיאה. זה עלול להסתיר שמשתמש לא הוגדר.
-5. **`testEnd` עלול לדווח כשל תמיד.** ה-fixture קורא ל-`task.result?.state` אחרי `use(driver)`. ב-teardown של Vitest ייתכן שהמצב עוד לא עודכן (לא אומת).
-6. **session לכל טסט.** במכשיר הפיזי שלנו ה-splash לוקח כדקה. עם session לכל טסט, כל טסט ישלם את זה.
-7. **אין תמיכה ב-`udid` וב-`useVirtualDevice`.** המכשירים נבחרים לפי יצרן/דגם/גרסה. לא ניתן להצמיד למכשיר מסוים כמו `64240DLCR005EE` או לבקש Virtual Device.
-8. **מבנה ה-capabilities לא אומת.** הדגם והיצרן בתוך `perfecto:options` שונה ממה שעובד אצלנו (עליון `perfecto:*`). צריך לבדוק מול Perfecto.
-9. **Endpoint של ההעלאה לא אומת.** `https://{cloud}.app.perfectomobile.com/repository/api/v1/artifacts` עם `Perfecto-Authorization`. ה-cloud שלנו הוא `discountqa.perfectomobile.com`, ויש לוודא מה הכתובת הנכונה.
-10. **אין הגנה על נעילת חשבון.** הטסט "invalid credentials" שולח משתמש בלי הגבלה, והמדיניות אצלנו עדיין לא ידועה.
-11. **Allure CLI:** הפקודות `allure generate ... --clean` ו-`allure open` ב-`allure ^3.0.0` לא אומתו.
-12. **הנחות על `step`.** `perfecto.reporter` משתמש ב-`execute('perfecto:report:...')` עם מערך. לא אומת שה-cloud שלנו מקבל את הפורמט.
+| נושא | התיקייה החדשה | הפרויקט הקיים |
+|---|---|---|
+| Session | לכל טסט | **גם כן** (כל טסט חוץ מהראשון), בכיבוי אפשרי |
+| הרצה | `npm run test:cloud` | `npm test`, `npm run test:real`, `npm run test:virtual` |
+| מבנה טסט | `appTest(...)` עם fixtures | `describe`/`test` עם `AuthSteps` ו-`LoginPage` |
+| דיווח צעדים | `perfecto:report:*` | `mobile:test:*` / `mobile:step:*` (הפקודות של ה-SDK של Perfecto) |
+| העלאת אפליקציה | סקריפט + workflow | סקריפט בלבד, בלי CI |
+| CI | workflow בתיקייה | אין workflow לטסטים |
 
-## 6. מה יש בפרויקט הקיים ואין בתיקייה החדשה
+## 6. בעיות בתיקייה החדשה
+
+מסומן מה אומת מאז הגרסה הקודמת של המסמך.
+
+1. **Workflow במקום שגוי.** `.github/workflows/` בתוך תיקיית משנה, ו-GitHub מריץ workflows רק מהשורש.
+2. **`npm ci` ייכשל.** אין `package-lock.json`.
+3. **כל הלוקייטורים והנתונים הם placeholders** (`com.example.app`, `~email-input`, `qa@example.com`). במסך שלנו שלושה שדות (תעודת זהות, סיסמה, קוד מזהה).
+4. **משתמש ברירת מחדל שנראה אמיתי** (`qa@example.com` / `Password123!`) מסתיר מיפוי חסר.
+5. **פקודות הדיווח שגויות** (אומת). התיקייה משתמשת ב-`perfecto:report:testStart` וכו', ו-SDK של Perfecto משתמש ב-`mobile:test:start`, `mobile:step:start`, `mobile:step:end`, `mobile:test:end`.
+6. **`testEnd` עלול לדווח כשל תמיד** (אומת עקרונית). `task.result.state` אינו סופי בתוך ה-teardown. אצלנו הכשל נקבע לפי `task.result.errors`, ובדקנו גם הצלחה וגם כשל.
+7. **אין `udid` ואין `useVirtualDevice`.** לא ניתן להצמיד למכשיר מסוים.
+8. **מבנה ה-capabilities שונה ממה שעובד אצלנו** ולא נבדק. הדגם והיצרן בתוך `perfecto:options`.
+9. **העלאה:** הכתובת והכותרת אומתו (GET, 200). פורמט ה-POST עדיין לא אומת בשום מקום.
+10. **אין הגנה מנעילת חשבון.** הטסט "invalid credentials" נשלח בלי הגבלה.
+11. **Allure CLI:** אצלנו `allure generate reports/allure-results --clean` עובד עם `allure` 3. ב-`allure-vitest` שבתיקייה החדשה לא נבדק כלום.
+
+## 7. מה יש בפרויקט הקיים ואין בתיקייה החדשה
 
 | נושא | פירוט |
 |---|---|
-| **חיבור מאומת לאפליקציית Discount** | `PUBLIC:app.apk` מותקן ומופעל. החבילה `com.ideomobile.discount.stage`. אומת על מכשיר פיזי ועל Virtual. |
-| **לוקייטורים אמיתיים של מסך הלוגאין** | `LoginButton`, `text_input_edit_text_layout` (לפי סדר), `forgetPasswordButton`, `forgetIdentifyCode`. אומתו ב-page source. |
-| **תיקון ה-`ELEMENT`** | `transformResponse` ב-`wdio.shared.perfecto.conf.ts`, שמאפשר `click`/`setValue` ב-WDIO 10. |
-| **מכשיר פיזי לפי `udid`** | `PERFECTO_DEVICE_ID`, `PERFECTO_IOS_DEVICE_ID`. |
-| **Virtual Device** | Pixel 10, Android 17 (`perfecto:useVirtualDevice`). עולה, אך נתקע ב-splash. |
-| **iOS** | קונפיגים וטסטי smoke. |
-| **שלוש סביבות הרצה** | Mocha (`tests/e2e`), Cucumber (`tests-cucumber`), Vitest (`tests-vitest`). |
-| **Vitest כברירת מחדל** | `npm test` מריץ את `android.app.vitest`. |
-| **טעינת `.env` ובדיקת טוקן** | טעינה אוטומטית, ושגיאה ברורה אם חסר. |
-| **הסתרת טוקן בלוגים** | ה-`securityToken` מוחלף ב-`***`. |
-| **Biome + `tsc`** | `npm run lint` עובר על כל הקוד. |
-| **Node 24 + TypeScript 7** | מתועד ב-`UPGRADE_NODE24_TS7.md`. |
-| **תיעוד** | `README.md`, `ARCHITECTURE.md`, יומן שדרוג. |
-| **כל התלויות מותקנות ונעולות** | `package-lock.json`, והטסטים רצו בפועל. |
-| **ניקוי** | הוסרו הקוד והתשתיות של ספקים אחרים (BrowserStack, Sauce, LambdaTest וכו'). |
+| חיבור מאומת ל-Discount | `PUBLIC:app.apk` מותקן ומופעל (`com.ideomobile.discount.stage`) על מכשיר פיזי. על Virtual האפליקציה נתקעת ב-splash. |
+| לוקייטורים אמיתיים של מסך הלוגאין | `LoginButton`, `text_input_edit_text_layout` (לפי סדר), `forgetPasswordButton`, `forgetIdentifyCode` |
+| תיקון `ELEMENT` | `transformResponse` ב-`wdio.shared.perfecto.conf.ts` |
+| מכשיר פיזי לפי `udid` ו-Virtual Device | בקונפיג ובמטריצה (Virtual כבוי כברירת מחדל) |
+| iOS | קונפיגים וטסטי smoke (לא ל-Discount) |
+| שלוש סביבות הרצה | Mocha, Cucumber, Vitest |
+| `.env` ובדיקת טוקן | טעינה אוטומטית ושגיאה ברורה |
+| הסתרת הטוקן בלוגים | ה-`securityToken` מוחלף ב-`***` |
+| Biome + `tsc` | `npm run lint` עובר |
+| Node 24 + TypeScript 7 | מתועד ב-`UPGRADE_NODE24_TS7.md` |
+| תיעוד ונעילת תלויות | `README.md`, `ARCHITECTURE.md`, `package-lock.json` |
+| הרצה בפועל | הטסטים רצו על מכשיר פיזי עם דיווח ל-Perfecto וצילום מסך בכשל |
 
-## 7. המלצה
+## 8. לא נבדק עדיין
 
-התיקייה החדשה לא תחליף של הקיים, אלא **שכבת ארגון נוספת** שאפשר לאמץ בהדרגה. לא מומלץ להעתיק אותה כמות שהיא.
+- הרצה על שני מכשירים בו-זמנית.
+- ה-POST של העלאת APK.
+- המראה של ה-Smart Report בתוך ה-UI של Perfecto.
+- sharding.
+- Virtual Device מגיע למסך הלוגאין.
 
-מומלץ לשקול לאמץ מתוכה, אחרי התאמה:
-1. מטריצת מכשירים (`devices.json`) עם תגיות, כשנגיע להרצה על כמה מכשירים.
-2. דיווח ל-Perfecto Smart Reporting, אחרי בדיקה שה-cloud מקבל את הפקודות.
-3. סקריפט העלאת APK, אחרי אימות ה-endpoint.
-4. מבנה Page + Steps לטסטי הלוגאין.
-5. Allure, אם נדרש דוח מקובץ.
+## 9. סיכום המלצות
 
-לא מומלץ: session לכל טסט, ה-workflow כפי שהוא, והלוקייטורים וה-placeholders.
+**ליישם:**
+1. העלאה ל-locator ייחודי לכל build, והעברתו ב-`PERFECTO_APP`, אחרי בדיקת ה-POST על locator זמני.
+2. Workflow פשוט ב-`.github/workflows/` בשורש, כשיש משתמש אמיתי ב-secrets וידועה מדיניות הנעילה. בלי Pages.
+3. סלקטורים לפי פלטפורמה והוספת iOS למטריצה, כשיהיה IPA.
 
-אם בכל זאת רוצים לעבוד בגישת התיקייה החדשה (Vitest רגיל + `remote()`), כדאי להכין תחילה ריצה אחת על Discount עם WDIO 9, כדי לאמת שהחיבור ל-Perfecto עובד איתה לפני שמשקיעים בהמשך.
+**לא ליישם:**
+- jitter, `withRetry` פנימי, פרסום Allure ל-Pages, דוח JSON, והעתקת ה-workflow והלוקייטורים של התיקייה החדשה כמות שהם.
+
+**החלטה פתוחה:** Session לכל טסט פעיל כברירת מחדל, אבל מוסיף כדקה לכל טסט. כשהסוויטה תגדל כדאי להפוך את ברירת המחדל לכבויה ולהפעיל רק בטסטים שדורשים מצב נקי.

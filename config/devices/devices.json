@@ -1,0 +1,20 @@
+{
+    "android-real-pixel": {
+        "enabled": true,
+        "tags": ["smoke", "android", "real"],
+        "platformName": "Android",
+        "automationName": "UiAutomator2",
+        "udidEnvVar": "PERFECTO_DEVICE_ID",
+        "udid": "64240DLCR005EE"
+    },
+    "android-virtual-pixel10": {
+        "enabled": false,
+        "tags": ["android", "virtual"],
+        "platformName": "Android",
+        "automationName": "UiAutomator2",
+        "virtual": true,
+        "manufacturer": "Google",
+        "model": "pixel 10",
+        "osVersion": "17"
+    }
+}

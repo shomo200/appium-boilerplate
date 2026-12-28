@@ -7,6 +7,7 @@ declare global {
             'perfecto:manufacturer'?: string;
             'perfecto:model'?: string;
             'perfecto:useVirtualDevice'?: boolean;
+            'wdio:deviceKey'?: string;
         }
     }
 }
